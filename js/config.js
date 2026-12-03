@@ -14,14 +14,14 @@ Lily.config = {
   hairLength: [3, 17],     // min/max length in photo pixels
   hairWhiteness: [0.7, 0.95],
   rimWidth: 7,             // glowing pale rim just inside the edge (photo pixels)
-  rimStrength: 0.75,
+  rimStrength: 0.6,
 
   // Colour grade: turns the pale photo into a deep magenta stargazer
   grade: {
-    saturation: 1.9,       // 1 = unchanged
-    darken: 0.7,           // multiplies lightness
-    contrast: 1.3,
-    pinkHue: 335,          // pinks are pulled toward this hue
+    saturation: 1.35,      // 1 = unchanged
+    darken: 0.9,           // multiplies lightness
+    contrast: 1.12,
+    pinkHue: 328,          // pinks are pulled toward this hue
     yellowHue: 68          // yellows are pulled toward this lime-yellow
   },
 

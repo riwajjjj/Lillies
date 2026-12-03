@@ -53,12 +53,12 @@ Lily.particles = (function () {
     let [h, s, l] = rgbToHsl(r, g, b);
     // How "yellow" is this pixel (0 = pink, 1 = yellow), with a soft blend between
     const yellowness = Math.max(0, Math.min(1, (h - 22) / 18)) * (h < 100 ? 1 : 0);
-    const pinkH = G.pinkHue + wrap(h - G.pinkHue) * 0.35;
+    const pinkH = G.pinkHue + wrap(h - G.pinkHue) * 0.55;
     const yellowH = G.yellowHue + (h - 45) * 0.4;
     h = pinkH + wrap(yellowH - pinkH) * yellowness;
-    s = Math.min(1, s * (G.saturation - yellowness * 0.75) + 0.08);
-    l = 0.5 + (l * (G.darken - yellowness * 0.1) - 0.5) * G.contrast;
-    l += (Lily.random() - 0.5) * 0.09;                                        // painterly grain
+    s = Math.min(0.92, s * (G.saturation - yellowness * 0.75) + 0.04);
+    l = 0.5 + (l * (G.darken - yellowness * 0.22) - 0.5) * G.contrast;
+    l += (Lily.random() - 0.5) * 0.04;                                        // painterly grain
     l = Math.max(0.03, Math.min(0.95, l));
     return hslToRgb(h, s, l);
   }
@@ -75,8 +75,8 @@ Lily.particles = (function () {
     const pts = [];
     for (let j = 0; j < h; j += step) {
       for (let i = 0; i < w; i += step) {
-        const x = (i + rand() * step) | 0;
-        const y = (j + rand() * step) | 0;
+        const x = Math.round(i + (rand() - 0.5) * step * 0.5);
+        const y = Math.round(j + (rand() - 0.5) * step * 0.5);
         if (alphaAt(x, y) < 128) continue; // background
         const k = (y * w + x) * 4;
         let [cr, cg, cb] = grade(px[k], px[k + 1], px[k + 2]);

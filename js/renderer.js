@@ -45,22 +45,18 @@ Lily.renderer = (function () {
     r.pixels32.fill(0xFF070305);
   };
 
-  // Blend one particle into the buffer. size 2 draws a 2x2 square.
+  // Blend one particle into the buffer as a size x size square.
   r.plot = function (x, y, red, green, blue, alpha, size) {
     x = x | 0;
     y = y | 0;
     const W = r.width;
-    if (x < 0 || y < 0 || x >= W - 1 || y >= r.height - 1) return;
+    if (x < 0 || y < 0 || x > W - size || y > r.height - size) return;
     const d = r.pixels;
-    let i = (y * W + x) << 2;
-    d[i] += (red - d[i]) * alpha; d[i + 1] += (green - d[i + 1]) * alpha; d[i + 2] += (blue - d[i + 2]) * alpha;
-    if (size > 1) {
-      i += 4;
-      d[i] += (red - d[i]) * alpha; d[i + 1] += (green - d[i + 1]) * alpha; d[i + 2] += (blue - d[i + 2]) * alpha;
-      i += W << 2;
-      d[i] += (red - d[i]) * alpha; d[i + 1] += (green - d[i + 1]) * alpha; d[i + 2] += (blue - d[i + 2]) * alpha;
-      i -= 4;
-      d[i] += (red - d[i]) * alpha; d[i + 1] += (green - d[i + 1]) * alpha; d[i + 2] += (blue - d[i + 2]) * alpha;
+    for (let v = 0; v < size; v++) {
+      let i = ((y + v) * W + x) << 2;
+      for (let u = 0; u < size; u++, i += 4) {
+        d[i] += (red - d[i]) * alpha; d[i + 1] += (green - d[i + 1]) * alpha; d[i + 2] += (blue - d[i + 2]) * alpha;
+      }
     }
   };
 

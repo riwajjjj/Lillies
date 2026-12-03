@@ -20,8 +20,11 @@ Lily.scene = (function () {
 
   function resize() {
     const W = R.width, H = R.height;
-    // Biggest flower fills ~98% of the width or ~58% of the height
-    state.scale = Math.min(W * 0.98 / 547, H * 0.58 / 531);
+    // The flowers are arranged on a portrait "stage" in the middle, so a wide
+    // screen doesn't spread them apart. Streaks still use the full width.
+    state.stageW = Math.min(W, H * 0.8);
+    state.stageX = (W - state.stageW) / 2;
+    state.scale = Math.min(state.stageW * 0.98 / 547, H * 0.58 / 531);
 
     state.streaks = [];
     for (let i = 0; i < Lily.config.streakCount; i++) {
@@ -54,8 +57,8 @@ Lily.scene = (function () {
     const s = f.stemDots;
     if (!s) return;
     const W = R.width, H = R.height, k = state.scale;
-    const x0 = f.fx * W, y0 = f.fy * H;               // top (flower centre)
-    const x2 = f.stem.endX * W, y2 = f.stem.endY * H; // bottom (off screen)
+    const x0 = state.stageX + f.fx * state.stageW, y0 = f.fy * H;               // top (flower centre)
+    const x2 = state.stageX + f.stem.endX * state.stageW, y2 = f.stem.endY * H; // bottom (off screen)
     const x1 = (x0 + x2) / 2 + (x0 - x2) * 0.4, y1 = (y0 + y2) / 2; // curve control point
     const hx = f.hx * k, hy = f.hy * k, width = s.width * k * f.sc;
 
@@ -81,13 +84,14 @@ Lily.scene = (function () {
     const rot = f.rot + f.hx * 0.004;
     const cr = Math.cos(rot), sr = Math.sin(rot);
     const m00 = k * cr * f.flip, m01 = -k * sr, m10 = k * sr * f.flip, m11 = k * cr;
-    const X = f.fx * W + f.hx * state.scale, Y = f.fy * H + f.hy * state.scale;
+    const X = state.stageX + f.fx * state.stageW + f.hx * state.scale, Y = f.fy * H + f.hy * state.scale;
 
     // Two waves travelling around the flower, so each petal moves on its own timing
     const w1c = Math.cos(t * 1.05 + f.ph), w1s = Math.sin(t * 1.05 + f.ph);
     const w2c = Math.cos(t * 2.3 + f.ph * 2), w2s = Math.sin(t * 2.3 + f.ph * 2);
     const windBend = -wind * cfg.windStrength * f.flip;
-    const size = k > 0.6 ? 2 : 1; // bigger dots when the flower is drawn large
+    // dot size big enough to close the gaps between particles at this zoom
+    const size = Math.max(1, Math.min(4, Math.ceil(k * cfg.particleStep + 0.4)));
 
     for (let i = 0; i < P.n; i += f.stride) {
       const rn = P.rn[i];
