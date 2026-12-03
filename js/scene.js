@@ -27,11 +27,11 @@ Lily.scene = (function () {
     for (let i = 0; i < Lily.config.streakCount; i++) {
       state.streaks.push({
         x: rand() * W * 1.4 - W * 0.2,
-        y: (0.1 + Math.pow(rand(), 0.9) * 0.75) * H,
-        len: range(30, 260) * W / 600,
-        a: range(0.03, 0.11),
+        y: (0.2 + (rand() + rand() + rand()) / 3 * 0.6) * H, // bunched in the middle band
+        len: range(60, 420) * W / 600,
+        a: range(0.1, 0.4),
         speed: range(8, 45) * W / 600,
-        thick: rand() < 0.2 ? 2 : 1
+        thick: rand() < 0.45 ? 2 : 1
       });
     }
   }
@@ -87,7 +87,7 @@ Lily.scene = (function () {
     const w1c = Math.cos(t * 1.05 + f.ph), w1s = Math.sin(t * 1.05 + f.ph);
     const w2c = Math.cos(t * 2.3 + f.ph * 2), w2s = Math.sin(t * 2.3 + f.ph * 2);
     const windBend = -wind * cfg.windStrength * f.flip;
-    const size = k > 0.9 ? 2 : 1; // bigger dots when the flower is drawn large
+    const size = k > 0.6 ? 2 : 1; // bigger dots when the flower is drawn large
 
     for (let i = 0; i < P.n; i += f.stride) {
       const rn = P.rn[i];
@@ -98,7 +98,7 @@ Lily.scene = (function () {
       const x = P.x[i] * grow, y = P.y[i] * grow;
       const xb = x - y * bend, yb = y + x * bend; // small rotation around the centre
       R.plot(m00 * xb + m01 * yb + X, m10 * xb + m11 * yb + Y,
-        P.r[i] * f.dim, P.g[i] * f.dim, P.b[i] * f.dim, P.a[i], size);
+          P.r[i] * f.dim, P.g[i] * f.dim, P.b[i] * f.dim, P.a[i], size);
     }
 
     // Hairs follow the same bend, plus their own wobble and a push from the wind

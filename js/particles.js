@@ -25,6 +25,44 @@ Lily.particles = (function () {
     return cx.getImageData(0, 0, image.width, image.height).data;
   }
 
+  // ---- colour helpers ----
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+    let h = 0, s = 0;
+    if (mx !== mn) {
+      const d = mx - mn;
+      s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+      h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h *= 60;
+    }
+    return [h, s, l];
+  }
+  function hslToRgb(h, s, l) {
+    h = (((h % 360) + 360) % 360) / 360;
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+    const f = t => { if (t < 0) t += 1; if (t > 1) t -= 1;
+      return t < 1 / 6 ? p + (q - p) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+    return [f(h + 1 / 3) * 255, f(h) * 255, f(h - 1 / 3) * 255];
+  }
+  const wrap = a => ((a + 540) % 360) - 180; // angle difference in -180..180
+
+  // Makes the photo look like a vivid stargazer lily
+  function grade(r, g, b) {
+    const G = Lily.config.grade;
+    let [h, s, l] = rgbToHsl(r, g, b);
+    // How "yellow" is this pixel (0 = pink, 1 = yellow), with a soft blend between
+    const yellowness = Math.max(0, Math.min(1, (h - 22) / 18)) * (h < 100 ? 1 : 0);
+    const pinkH = G.pinkHue + wrap(h - G.pinkHue) * 0.35;
+    const yellowH = G.yellowHue + (h - 45) * 0.4;
+    h = pinkH + wrap(yellowH - pinkH) * yellowness;
+    s = Math.min(1, s * (G.saturation - yellowness * 0.75) + 0.08);
+    l = 0.5 + (l * (G.darken - yellowness * 0.1) - 0.5) * G.contrast;
+    l += (Lily.random() - 0.5) * 0.09;                                        // painterly grain
+    l = Math.max(0.03, Math.min(0.95, l));
+    return hslToRgb(h, s, l);
+  }
+
   function build(image) {
     const cfg = Lily.config;
     const w = image.width, h = image.height;
@@ -41,7 +79,21 @@ Lily.particles = (function () {
         const y = (j + rand() * step) | 0;
         if (alphaAt(x, y) < 128) continue; // background
         const k = (y * w + x) * 4;
-        pts.push({ x, y, r: px[k], g: px[k + 1], b: px[k + 2] });
+        let [cr, cg, cb] = grade(px[k], px[k + 1], px[k + 2]);
+
+        // How close is this dot to the edge? Close dots get a pale lavender rim.
+        let edge = cfg.rimWidth + 1;
+        for (let d = 1; d <= cfg.rimWidth && edge > cfg.rimWidth; d++) {
+          for (let a = 0; a < 8; a++) {
+            const ang = a * Math.PI / 4;
+            if (alphaAt(x + Math.round(Math.cos(ang) * d), y + Math.round(Math.sin(ang) * d)) < 128) { edge = d; break; }
+          }
+        }
+        if (edge <= cfg.rimWidth) {
+          const m = Math.pow(1 - (edge - 1) / cfg.rimWidth, 1.6) * cfg.rimStrength;
+          cr += (235 - cr) * m; cg += (205 - cg) * m; cb += (250 - cb) * m;
+        }
+        pts.push({ x, y, r: cr, g: cg, b: cb });
       }
     }
 
@@ -66,7 +118,7 @@ Lily.particles = (function () {
       for (let i = 1; i < w - 1; i++) {
         if (alphaAt(i, j) < 128) continue;
         const inside = alphaAt(i - 2, j) >= 128 && alphaAt(i + 2, j) >= 128 &&
-                       alphaAt(i, j - 2) >= 128 && alphaAt(i, j + 2) >= 128;
+            alphaAt(i, j - 2) >= 128 && alphaAt(i, j + 2) >= 128;
         if (inside) continue;                 // not an edge
         if (rand() > cfg.hairChance) continue;
 
@@ -82,11 +134,12 @@ Lily.particles = (function () {
 
         // Hair colour = pixel colour pushed toward pale pink-white
         const k = (j * w + i) * 4, L = range(cfg.hairWhiteness[0], cfg.hairWhiteness[1]);
+        const [hr, hg, hb] = grade(px[k], px[k + 1], px[k + 2]);
         hairs.push({
           x: i - CX, y: j - CY,
           dx: (nx * ca - ny * sa) * len, dy: (nx * sa + ny * ca) * len,
-          r: px[k] + (255 - px[k]) * L, g: px[k + 1] + (232 - px[k + 1]) * L, b: px[k + 2] + (248 - px[k + 2]) * L,
-          a: range(0.3, 0.75)
+          r: hr + (240 - hr) * L, g: hg + (218 - hg) * L, b: hb + (255 - hb) * L,
+          a: range(0.45, 0.9)
         });
       }
     }
