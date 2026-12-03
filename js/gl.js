@@ -2,9 +2,9 @@
 
 Lily.gl = (function () {
   const canvas = document.getElementById('canvas');
-  const gl = canvas.getContext('webgl', {
-    antialias: false, alpha: false, depth: false, stencil: false, premultipliedAlpha: false
-  });
+  const opts = { antialias: false, alpha: false, depth: false, stencil: false, premultipliedAlpha: false };
+  let gl = null;
+  try { gl = canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts); } catch (e) { gl = null; }
   if (!gl) return null;
 
   function compile(type, src) {

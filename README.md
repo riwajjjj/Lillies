@@ -5,7 +5,8 @@ and the flowers' own colours smear sideways into streaks behind them.
 Drag across the screen to blow wind.
 
 ## Run it
-Double-click `index.html`. No server or install needed. Needs a browser with WebGL (all modern ones).
+Double-click `index.html`. No server or install needed. Uses WebGL for the full effect. If WebGL is off (e.g. hardware acceleration disabled),
+it automatically shows a simpler dot version instead.
 
 ## Files
 ```
@@ -19,14 +20,23 @@ js/shaders.js         GLSL code that runs on the graphics card
 js/flower.js          prepares the photo: edge map, bendable mesh, edge hairs
 js/scene.js           draws each frame: stems, leaves, flowers, streaks, glow
 js/main.js            startup, resize, wind from dragging, animation loop
+js/fallback/          simpler dot version, used automatically if the browser has no WebGL
 assets/flower.webp    the photo cutout (same image as flower-data.js)
 ```
 
+## What it does
+- Stems grow, then petals spiral open (double-click / double-tap to replay)
+- Petals sway; light and sheen slide across them using a 3D shape worked out from the photo
+- The far flower is blurred (depth of field); the camera drifts and tilts toward your mouse/finger
+- Petals bend away from your finger / mouse; drag to blow wind
+- Pollen floats in the air; the flowers' own colours smear into streaks behind them
+
 ## How a frame is drawn
-1. Stems, leaves and the three flowers (with hairs) go into an off-screen image.
-2. Streaks: that image is smeared sideways along random rows.
-3. Background and streaks go behind, flowers in front.
-4. Bright parts are blurred and added back as glow, plus a vignette and film grain.
+1. Far flowers go into their own image, which is then blurred.
+2. Near stems, leaves, flowers (with hairs) and pollen go into another image.
+3. Streaks: both images are smeared sideways along random rows.
+4. Background + streaks, then far flowers, then near flowers.
+5. Bright parts are blurred and added back as glow, plus lens colour fringe, vignette and grain.
 
 ## Things to try in `js/config.js`
 - `grade` - colour of the petals (saturation, darkness, hues)
@@ -34,6 +44,10 @@ assets/flower.webp    the photo cutout (same image as flower-data.js)
 - `hairLength`, `hairDensity`, `rimStrength` - the fuzzy edges
 - `streaks` - length, density, strength
 - `bloom` - glow
+- `light` - how 3D and shiny the petals look
+- `intro` - speed of the opening animation
+- `backBlur`, `camera` - depth of field and camera movement
+- `touch`, `pollen`, `chromatic` - finger push, floating pollen, lens fringe
 - `flowers` - move, resize, rotate or mirror the flowers, add leaves
 
 ## Using a different flower

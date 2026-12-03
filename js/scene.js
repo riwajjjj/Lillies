@@ -7,6 +7,7 @@
 //   6. final: glow, lens colour fringe, vignette and grain, to the screen
 
 Lily.scene = (function () {
+  if (!Lily.gl) return null;  // no WebGL: the simpler version is used instead
   const G = Lily.gl, gl = G.gl, S = Lily.shaders, cfg = Lily.config;
   const range = Lily.range, rand = Lily.random;
 
@@ -63,7 +64,7 @@ Lily.scene = (function () {
   function gradeUniforms() {
     const g = cfg.grade;
     return { uSat: g.saturation, uDarken: g.darken, uContrast: g.contrast,
-      uPinkHue: g.pinkHue, uYellowHue: g.yellowHue, uGrain: g.grain };
+             uPinkHue: g.pinkHue, uYellowHue: g.yellowHue, uGrain: g.grain };
   }
 
   // Where a layer at this depth is shifted by the camera
@@ -103,7 +104,7 @@ Lily.scene = (function () {
       const dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1;
       const nx = -dy / m, ny = dx / m, wd = widths[i], t = i / (n - 1);
       data.set([points[i][0] + nx * wd, points[i][1] + ny * wd, 1, t,
-        points[i][0] - nx * wd, points[i][1] - ny * wd, -1, t], i * 8);
+                points[i][0] - nx * wd, points[i][1] - ny * wd, -1, t], i * 8);
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, ribbonBuf);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
@@ -122,7 +123,7 @@ Lily.scene = (function () {
     const x2 = state.stageX + f.stem.endX * state.stageW, y2 = f.stem.endY * H;
     const x1 = (x0 + x2) / 2 + (x0 - x2) * 0.4, y1 = (y0 + y2) / 2;
     return [m * m * x0 + 2 * m * u * x1 + u * u * x2 + f.hx * state.scale * follow + c[0],
-      m * m * y0 + 2 * m * u * y1 + u * u * y2 + f.hy * state.scale * follow + c[1]];
+            m * m * y0 + 2 * m * u * y1 + u * u * y2 + f.hy * state.scale * follow + c[1]];
   }
 
   function drawStemAndLeaf(f) {
@@ -186,7 +187,7 @@ Lily.scene = (function () {
     const fade = Math.min(1, Math.max(0, (state.time - state.introStart - 1.5) / 2));
     if (fade <= 0) return;
     G.use(P.pollen, { uTime: state.time, uDrift: state.drift, uDpr: state.dpr, uRes: [state.W, state.H],
-      uCam: state.cam, uFade: fade });
+                      uCam: state.cam, uFade: fade });
     G.attrib(P.pollen, 'aSeed', pollenBuf, 4, 4, 0);
     gl.drawArrays(gl.POINTS, 0, cfg.pollen.count);
     G.done();
@@ -214,7 +215,7 @@ Lily.scene = (function () {
     // Camera: slow drift plus tilt toward the pointer
     const cc = cfg.camera;
     state.cam = [(Math.sin(t * 0.13) * cc.drift + state.tilt[0] * cc.tilt) * d,
-      (Math.sin(t * 0.11 + 1) * cc.drift * 0.6 + state.tilt[1] * cc.tilt * 0.6) * d];
+                 (Math.sin(t * 0.11 + 1) * cc.drift * 0.6 + state.tilt[1] * cc.tilt * 0.6) * d];
     state.drift += state.wind * dt * 0.05;
   }
 
@@ -252,7 +253,7 @@ Lily.scene = (function () {
     // 3. Streaks
     G.bindTarget(T.streak);
     G.use(P.streak, { uRes: [T.streak.w, T.streak.h], uTime: t, uLen: sc.length, uStrength: sc.strength,
-      uDensity: sc.density, uBandTop: sc.bandTop, uBandBot: sc.bandBottom });
+                      uDensity: sc.density, uBandTop: sc.bandTop, uBandBot: sc.bandBottom });
     G.tex(0, P.streak, 'uScene', T.scene.tex);
     G.tex(1, P.streak, 'uBack', T.backA.tex);
     G.drawQuad(P.streak);

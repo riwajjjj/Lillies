@@ -3,8 +3,11 @@
 (function () {
   const hint = document.getElementById('hint');
 
-  if (!Lily.gl) {
-    hint.textContent = 'Your browser does not support WebGL, so the flowers cannot be drawn.';
+  // No WebGL (graphics acceleration off, or an old browser): run the simpler dot version instead
+  if (!Lily.gl || !Lily.scene) {
+    console.warn('WebGL unavailable - using the simpler version. Turn on hardware acceleration for the full effect.');
+    hint.textContent = 'Drag across the screen to blow wind';
+    for (const run of Lily.fallbacks || []) run();
     return;
   }
 

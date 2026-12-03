@@ -1,89 +1,152 @@
-// All the settings you'd want to tweak live here.
-window.Lily = {};
+// Prepares the photo for the GPU, once, when it has loaded:
+// textures, an edge-distance map, the bendable mesh and the edge hairs.
 
-Lily.config = {
-  // Centre of the flower inside the photo (pixels). Petals bend around this point.
-  flowerCenter: { x: 274, y: 269 },
-  maxRadius: 270,          // roughly how far petal tips are from the centre, in photo pixels
-  meshDetail: 120,         // how finely the photo is cut into triangles for bending
+Lily.flower = (function () {
+  if (!Lily.gl) return null;  // no WebGL: the simpler version is used instead
+  const G = Lily.gl, gl = G.gl;
+  const range = Lily.range, rand = Lily.random;
 
-  // Fuzzy edge hairs
-  hairDensity: 1.6,        // hairs per edge pixel
-  hairLength: [3, 18],     // min/max length in photo pixels
-  hairWidth: 0.75,         // thickness in screen pixels
-  hairWhiteness: [0.65, 0.95],
-  hairAlpha: [0.35, 0.85],
+  function build(image) {
+    const cfg = Lily.config;
+    const w = image.width, h = image.height;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const cx = c.getContext('2d');
+    cx.drawImage(image, 0, 0);
+    const px = cx.getImageData(0, 0, w, h).data;
+    const solidAt = (x, y) => x >= 0 && y >= 0 && x < w && y < h && px[(y * w + x) * 4 + 3] >= 128;
 
-  // Pale glowing rim just inside the petal edges
-  rimWidth: 8,             // photo pixels
-  rimStrength: 0.6,
-  rimColor: [235, 205, 250],
+    // 1. Bleed petal colours a few pixels into the background, so smooth
+    //    texture sampling at the edges doesn't pick up dark fringes.
+    const filled = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) filled[i] = px[i * 4 + 3] >= 128 ? 1 : 0;
+    for (let pass = 0; pass < 4; pass++) {
+      const added = [];
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (filled[i]) continue;
+        let r = 0, g = 0, b = 0, n = 0;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const xx = x + dx, yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          const j = yy * w + xx;
+          if (!filled[j]) continue;
+          r += px[j * 4]; g += px[j * 4 + 1]; b += px[j * 4 + 2]; n++;
+        }
+        if (n) { px[i * 4] = r / n; px[i * 4 + 1] = g / n; px[i * 4 + 2] = b / n; added.push(i); }
+      }
+      for (const i of added) filled[i] = 1;
+    }
 
-  // Colour grade: turns the pale photo into a stargazer-pink lily
-  grade: {
-    saturation: 1.35,      // 1 = unchanged
-    darken: 0.9,           // multiplies lightness
-    contrast: 1.12,
-    pinkHue: 328,          // pinks are pulled toward this hue
-    yellowHue: 68,         // yellows are pulled toward this lime-yellow
-    grain: 0.05            // painterly texture
-  },
+    // 2. Distance from every petal pixel to the nearest edge (two-pass chamfer)
+    const D = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      D[i] = !solidAt(x, y) ? 0 : (x === 0 || y === 0 || x === w - 1 || y === h - 1) ? 1 : 1e9;
+    }
+    for (let y = 1; y < h; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      if (!D[i]) continue;
+      D[i] = Math.min(D[i], D[i - 1] + 1, D[i - w] + 1, D[i - w - 1] + 1.414, D[i - w + 1] + 1.414);
+    }
+    for (let y = h - 2; y >= 0; y--) for (let x = w - 2; x >= 1; x--) {
+      const i = y * w + x;
+      if (!D[i]) continue;
+      D[i] = Math.min(D[i], D[i + 1] + 1, D[i + w] + 1, D[i + w + 1] + 1.414, D[i + w - 1] + 1.414);
+    }
+    const dist = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) dist[i] = Math.min(255, D[i] / 16 * 255);
 
-  // Movement
-  flutter: 0.055,          // main petal wave strength
-  ripple: 0.018,           // small fast wave on top
-  breathing: 0.02,         // petals grow/shrink slightly
-  windStrength: 0.12,      // how much wind bends petals
+    // 3. A 3D shape for lighting: each petal domes up away from its edges,
+    //    plus fine relief from the photo's light and dark (veins, freckles).
+    const lum = new Float32Array(w * h), tmp = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) lum[i] = (0.3 * px[i * 4] + 0.59 * px[i * 4 + 1] + 0.11 * px[i * 4 + 2]) / 255;
+    for (let pass = 0; pass < 2; pass++) {               // soften the relief a little (box blur)
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        let sum = 0, n = 0;
+        for (let k = -2; k <= 2; k++) {
+          const xx = pass ? x : x + k, yy = pass ? y + k : y;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          sum += lum[yy * w + xx]; n++;
+        }
+        tmp[y * w + x] = sum / n;
+      }
+      lum.set(tmp);
+    }
+    const height = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+      height[i] = D[i] ? Math.sqrt(Math.min(D[i], 28) / 28) + lum[i] * 0.35 : 0;
+    }
+    const bump = Lily.config.light.bumpiness;
+    const normal = new Uint8Array(w * h * 3);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const hx = height[y * w + Math.min(w - 1, x + 1)] - height[y * w + Math.max(0, x - 1)];
+      const hy = height[Math.min(h - 1, y + 1) * w + x] - height[Math.max(0, y - 1) * w + x];
+      let nx = -hx * bump, ny = -hy * bump, nz = 1;
+      const m = Math.hypot(nx, ny, nz);
+      normal[i * 3] = (nx / m * 0.5 + 0.5) * 255;
+      normal[i * 3 + 1] = (ny / m * 0.5 + 0.5) * 255;
+      normal[i * 3 + 2] = (nz / m * 0.5 + 0.5) * 255;
+    }
 
-  // Streaks: the flowers' own colours smeared sideways behind them
-  streaks: {
-    strength: 1.1,
-    length: 0.22,          // how far each streak reaches, as a fraction of screen width
-    density: 0.55,         // 0..1, share of rows that have a streak
-    bandTop: 0.15,         // streaks only appear between these heights (fraction of screen)
-    bandBottom: 0.82
-  },
+    const tex = G.texture(w, h, gl.RGBA, new Uint8Array(px.buffer));
+    const distTex = G.texture(w, h, gl.LUMINANCE, dist);
+    const normTex = G.texture(w, h, gl.RGB, normal);
 
-  // Glow
-  bloom: { strength: 0.6, threshold: 0.28 },
+    // 4. Mesh: a grid of triangles over the photo, skipping empty cells
+    const N = cfg.meshDetail;
+    const uv = new Float32Array((N + 1) * (N + 1) * 2);
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+      const k = (j * (N + 1) + i) * 2;
+      uv[k] = i / N; uv[k + 1] = j / N;
+    }
+    const idx = [];
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x0 = Math.floor(i / N * w) - 2, x1 = Math.ceil((i + 1) / N * w) + 2;
+      const y0 = Math.floor(j / N * h) - 2, y1 = Math.ceil((j + 1) / N * h) + 2;
+      let any = false;
+      for (let y = y0; y <= y1 && !any; y++) for (let x = x0; x <= x1; x++) if (solidAt(x, y)) { any = true; break; }
+      if (!any) continue;
+      const a = j * (N + 1) + i, b = a + 1, c2 = a + N + 1, d = c2 + 1;
+      idx.push(a, b, c2, b, d, c2);
+    }
+    const meshBuf = G.buffer(uv);
+    const idxBuf = G.buffer(new Uint16Array(idx), gl.ELEMENT_ARRAY_BUFFER);
 
-  // Lighting: a 3D shape is worked out from the photo, so light and sheen slide across the petals
-  light: {
-    bumpiness: 6,          // how curved the petals look
-    shading: 0.45,         // light/dark contrast across the petals
-    sheen: 0.15            // shiny highlight
-  },
+    // 5. Hairs on the edge pixels, pointing outward.
+    //    Each hair is a strip of 2 triangles = 6 vertices, 12 floats each:
+    //    base(2) dir(2) end side col(3) white alpha seed
+    const CX = cfg.flowerCenter.x, CY = cfg.flowerCenter.y;
+    const corners = [[0, -1], [0, 1], [1, 1], [0, -1], [1, 1], [1, -1]];
+    const hv = [];
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      if (!solidAt(x, y)) continue;
+      if (solidAt(x - 2, y) && solidAt(x + 2, y) && solidAt(x, y - 2) && solidAt(x, y + 2)) continue;
+      let gx = 0, gy = 0;
+      for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) {
+        if (solidAt(x + u, y + v)) { gx += u; gy += v; }
+      }
+      const m = Math.hypot(gx, gy) || 1, nx = -gx / m, ny = -gy / m;
+      const count = Math.floor(cfg.hairDensity + rand());
+      for (let k = 0; k < count; k++) {
+        const ang = range(-0.75, 0.75), ca = Math.cos(ang), sa = Math.sin(ang);
+        const len = range(cfg.hairLength[0], cfg.hairLength[1]);
+        const dx = (nx * ca - ny * sa) * len, dy = (nx * sa + ny * ca) * len;
+        const p = (y * w + x) * 4;
+        const white = range(cfg.hairWhiteness[0], cfg.hairWhiteness[1]);
+        const alpha = range(cfg.hairAlpha[0], cfg.hairAlpha[1]);
+        const seed = rand() * 1000;
+        for (const [end, side] of corners) {
+          hv.push(x - CX + range(-0.5, 0.5), y - CY + range(-0.5, 0.5), dx, dy, end, side,
+            px[p] / 255, px[p + 1] / 255, px[p + 2] / 255, white, alpha, seed);
+        }
+      }
+    }
+    const hairBuf = G.buffer(new Float32Array(hv));
 
-  // Opening animation when the page loads (double-click / double-tap replays it)
-  intro: { stemTime: 1.3, openTime: 2.6 },
+    return { w, h, tex, distTex, normTex, meshBuf, idxBuf, idxCount: idx.length, hairBuf, hairVerts: hv.length / 12 };
+  }
 
-  // Depth
-  backBlur: 1.6,           // blur on flowers with depth < 1
-  camera: { drift: 10, tilt: 28 },   // slow camera sway, and how much the mouse/finger tilts the view
-
-  // Petals bend away from your finger / mouse
-  touch: { radius: 90, strength: 1 },
-
-  // Floating pollen
-  pollen: { count: 140, size: [2, 6] },
-
-  // Slight colour fringe toward the screen edges, like a real lens
-  chromatic: 0.0025,
-
-  background: [5, 3, 8],
-  maxPixelRatio: 2,
-
-  // The three flowers, listed back to front.
-  // fx/fy: position (fx is across a centred portrait "stage"), sc: size, rot: rotation (radians),
-  // flip: -1 mirrors it, dim: brightness, ph: timing offset so they don't sway in sync,
-  // depth: below 1 = further back (blurred, moves less), delay: seconds before it starts to bloom,
-  // stem: {width, endX, endY, leaf: {at, angle, length}} or null, flex: how much the wind moves it.
-  flowers: [
-    { fx: 0.80, fy: 0.40, sc: 1.05, rot: 2.1,  flip: -1, dim: 0.72, ph: 1.7, flex: 0.8, depth: 0.45, delay: 0.7,
-      stem: { width: 8, endX: 0.55, endY: 1.2, leaf: { at: 0.45, angle: -0.5, length: 190 } } },
-    { fx: 0.26, fy: 0.19, sc: 1.0,  rot: -0.55, flip: 1, dim: 1,    ph: 3.9, flex: 1,   depth: 1,    delay: 0,
-      stem: { width: 8, endX: 0.5,  endY: 1.2, leaf: null } },
-    { fx: 0.30, fy: 0.66, sc: 1.0,  rot: 0.9,  flip: 1,  dim: 1,    ph: 0,   flex: 0.7, depth: 1,    delay: 0.35,
-      stem: { width: 9, endX: 0.42, endY: 1.2, leaf: { at: 0.55, angle: -2.5, length: 170 } } }
-  ]
-};
+  return { build };
+})();
