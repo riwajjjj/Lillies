@@ -4,25 +4,29 @@ window.Lily = {};
 Lily.config = {
   // Centre of the flower inside the photo (pixels). Petals bend around this point.
   flowerCenter: { x: 274, y: 269 },
-
-  // Particles
-  particleStep: 1.55,      // gap between particles in photo pixels (smaller = smoother but slower)
   maxRadius: 270,          // roughly how far petal tips are from the centre, in photo pixels
+  meshDetail: 120,         // how finely the photo is cut into triangles for bending
 
   // Fuzzy edge hairs
-  hairChance: 0.9,         // fraction of edge pixels that get a hair
-  hairLength: [3, 17],     // min/max length in photo pixels
-  hairWhiteness: [0.7, 0.95],
-  rimWidth: 7,             // glowing pale rim just inside the edge (photo pixels)
-  rimStrength: 0.6,
+  hairDensity: 1.6,        // hairs per edge pixel
+  hairLength: [3, 18],     // min/max length in photo pixels
+  hairWidth: 0.75,         // thickness in screen pixels
+  hairWhiteness: [0.65, 0.95],
+  hairAlpha: [0.35, 0.85],
 
-  // Colour grade: turns the pale photo into a deep magenta stargazer
+  // Pale glowing rim just inside the petal edges
+  rimWidth: 8,             // photo pixels
+  rimStrength: 0.6,
+  rimColor: [235, 205, 250],
+
+  // Colour grade: turns the pale photo into a stargazer-pink lily
   grade: {
     saturation: 1.35,      // 1 = unchanged
     darken: 0.9,           // multiplies lightness
     contrast: 1.12,
     pinkHue: 328,          // pinks are pulled toward this hue
-    yellowHue: 68          // yellows are pulled toward this lime-yellow
+    yellowHue: 68,         // yellows are pulled toward this lime-yellow
+    grain: 0.05            // painterly texture
   },
 
   // Movement
@@ -31,24 +35,31 @@ Lily.config = {
   breathing: 0.02,         // petals grow/shrink slightly
   windStrength: 0.12,      // how much wind bends petals
 
-  // Glow (soft bloom over everything)
-  glowNear: 0.3,
-  glowFar: 0.2,
+  // Streaks: the flowers' own colours smeared sideways behind them
+  streaks: {
+    strength: 1.1,
+    length: 0.22,          // how far each streak reaches, as a fraction of screen width
+    density: 0.55,         // 0..1, share of rows that have a streak
+    bandTop: 0.15,         // streaks only appear between these heights (fraction of screen)
+    bandBottom: 0.82
+  },
 
-  // Background streaks
-  streakCount: 260,
+  // Glow
+  bloom: { strength: 0.6, threshold: 0.28 },
 
-  // Max render resolution multiplier (higher = sharper but slower)
-  maxPixelRatio: 1.5,
+  background: [5, 3, 8],
+  maxPixelRatio: 2,
 
-  // The three flowers on screen.
-  // fx/fy: position as a fraction of the screen, sc: size, rot: rotation (radians),
-  // flip: -1 mirrors it, stride: 2 draws every 2nd particle (faster, for small ones),
-  // dim: brightness, ph: timing offset so they don't sway in sync,
-  // stem: {width, endX, endY} or null, flex: how much the wind moves it.
+  // The three flowers, listed back to front.
+  // fx/fy: position (fx is across a centred portrait "stage"), sc: size, rot: rotation (radians),
+  // flip: -1 mirrors it, dim: brightness, ph: timing offset so they don't sway in sync,
+  // stem: {width, endX, endY, leaf: {at, angle, length}} or null, flex: how much the wind moves it.
   flowers: [
-    { fx: 0.80, fy: 0.40, sc: 1.05, rot: 2.1,  flip: -1, stride: 1, dim: 0.92, ph: 1.7, stem: { width: 8, endX: 0.55, endY: 1.2 }, flex: 0.8 },
-    { fx: 0.26, fy: 0.19, sc: 1.0,  rot: -0.55, flip: 1, stride: 1, dim: 1,    ph: 3.9, stem: { width: 8, endX: 0.5,  endY: 1.2 }, flex: 1 },
-    { fx: 0.30, fy: 0.66, sc: 1.0,  rot: 0.9,  flip: 1,  stride: 1, dim: 1,    ph: 0,   stem: { width: 9, endX: 0.42, endY: 1.2 }, flex: 0.7 }
+    { fx: 0.80, fy: 0.40, sc: 1.05, rot: 2.1,  flip: -1, dim: 0.92, ph: 1.7, flex: 0.8,
+      stem: { width: 8, endX: 0.55, endY: 1.2, leaf: { at: 0.45, angle: -0.5, length: 190 } } },
+    { fx: 0.26, fy: 0.19, sc: 1.0,  rot: -0.55, flip: 1, dim: 1,    ph: 3.9, flex: 1,
+      stem: { width: 8, endX: 0.5,  endY: 1.2, leaf: null } },
+    { fx: 0.30, fy: 0.66, sc: 1.0,  rot: 0.9,  flip: 1,  dim: 1,    ph: 0,   flex: 0.7,
+      stem: { width: 9, endX: 0.42, endY: 1.2, leaf: { at: 0.55, angle: -2.5, length: 170 } } }
   ]
 };

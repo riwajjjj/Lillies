@@ -15,14 +15,6 @@ canvas {
   display: block;
 }
 
-/* darkens the corners */
-.vignette {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.6));
-}
-
 .hint {
   position: fixed;
   left: 0;
