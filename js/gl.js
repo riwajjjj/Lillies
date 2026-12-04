@@ -115,9 +115,13 @@ Lily.gl = (function () {
   }
 
   // Full-screen rectangle for post-processing passes
-  const quad = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, quad);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  let quad = makeQuad();
+  function makeQuad() {
+    const b = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    return b;
+  }
   function drawQuad(prog) {
     attrib(prog, 'aPos', quad, 2, 2, 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -131,5 +135,12 @@ Lily.gl = (function () {
     return b;
   }
 
-  return { gl, canvas, program, set, use, tex, texture, target, bindTarget, free, attrib, done, drawQuad, buffer };
+  // After the browser gives a lost WebGL context back, everything on the GPU is gone:
+  // recreate our own pieces (scene.js and flower.js rebuild theirs)
+  function restore() {
+    enabled = [];
+    quad = makeQuad();
+  }
+
+  return { gl, canvas, restore, program, set, use, tex, texture, target, bindTarget, free, attrib, done, drawQuad, buffer };
 })();

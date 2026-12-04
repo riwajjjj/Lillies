@@ -23,7 +23,7 @@ Lily.particles = (function () {
     const c = document.createElement('canvas');
     c.width = image.width;
     c.height = image.height;
-    const cx = c.getContext('2d');
+    const cx = c.getContext('2d', { willReadFrequently: true });
     cx.drawImage(image, 0, 0);
     return cx.getImageData(0, 0, image.width, image.height).data;
   }

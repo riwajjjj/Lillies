@@ -4,16 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Photo Lilies</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <canvas id="canvas"></canvas>
+  <canvas id="canvas" role="img" aria-label="Three pink lilies swaying in the wind on a dark background"></canvas>
   <div class="hint" id="hint">Drag to blow wind · double-tap to bloom again</div>
 
-  <!-- Order matters: each file uses things defined in the ones above it -->
-  <script src="js/flower-data.js"></script>
+  <!-- Order matters: each file uses things defined in the ones above it.
+       (The photo is loaded by layout.js: assets/flower.webp on a web server,
+       js/flower-data.js when the page is opened by double-click.) -->
   <script src="js/config.js"></script>
   <script src="js/utils.js"></script>
+  <script src="js/layout.js"></script>
   <script src="js/gl.js"></script>
   <script src="js/shaders.js"></script>
   <script src="js/flower.js"></script>

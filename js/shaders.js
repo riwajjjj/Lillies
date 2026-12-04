@@ -92,12 +92,13 @@ vec4 clip(vec2 s) { return vec4(s.x / uRes.x * 2.0 - 1.0, 1.0 - s.y / uRes.y * 2
   const flowerVS = `
 attribute vec2 aUv;
 uniform vec2 uTexSize;
-varying vec2 vUv;
+varying vec2 vUv, vGrain;
 varying float vWave;
 varying vec4 vRot;
 ${BEND}
 void main() {
   vUv = aUv;
+  vGrain = aUv * uTexSize * 1.6;                              // grain cells (photo pixels)
   vec2 p = aUv * uTexSize - uCenter;
   float rn = min(1.2, length(p) / uMaxR), th = atan(p.y, p.x);
   float w1 = sin(2.0 * th) * uW1.x + cos(2.0 * th) * uW1.y;
@@ -107,18 +108,19 @@ void main() {
 }`;
 
   const flowerFS = FS_HEADER + GRADE + HASH + `
+// (uTexSize is deliberately NOT declared here: a uniform used by both shaders must have the
+// same precision in each, and phones without highp fragment shaders would fail to link)
 uniform sampler2D uTex, uDist, uNorm;
-uniform vec2 uTexSize;
 uniform vec3 uRimCol, uLight;
 uniform float uDim, uRimW, uRimStrength, uShade, uSheen, uFade;
-varying vec2 vUv;
+varying vec2 vUv, vGrain;
 varying float vWave;
 varying vec4 vRot;
 void main() {
   vec4 c = texture2D(uTex, vUv);
   float a = smoothstep(0.3, 0.7, c.a) * uFade;
   if (a < 0.01) discard;
-  float n = hash(floor(vUv * uTexSize * 1.6)) - 0.5;
+  float n = hash(floor(vGrain)) - 0.5;
   vec3 col = grade(c.rgb, n);
 
   // Lighting from the 3D shape, turned with the flower and tilted as the petal sways
@@ -197,36 +199,41 @@ attribute vec2 aPos;
 varying vec2 vUv;
 void main() { vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }`;
 
-  // Smears the flowers' own pixels sideways along random rows
+  // Smears the flowers' own pixels sideways along random rows.
+  // The rows drift slowly upward and lean with the wind; uSamples is lowered on slow devices.
   const streakFS = FS_HEADER + `
 uniform sampler2D uScene, uBack;
 uniform vec2 uRes;
-uniform float uTime, uLen, uStrength, uDensity, uBandTop, uBandBot;
+uniform float uTime, uLen, uStrength, uDensity, uBandTop, uBandBot, uScroll, uWind, uSamples;
 varying vec2 vUv;
-float h1(float n) { return fract(sin(n) * 43758.5453); }
+// hash without sin(): sin of big numbers is garbage on phones with medium-precision floats
+float h1(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 void main() {
   float sy = 1.0 - vUv.y;
   float band = smoothstep(uBandTop, uBandTop + 0.1, sy) * (1.0 - smoothstep(uBandBot - 0.1, uBandBot, sy));
-  float row = floor(vUv.y * uRes.y / 1.5);
+  float rc = vUv.y * uRes.y / 1.5 + uScroll;          // row coordinate, slowly moving
+  float row = floor(rc);
+  float profile = sin(fract(rc) * 3.14159) * 1.4;     // soft row edges, so moving rows don't flicker
   float r1 = h1(row * 1.37 + 0.1), r2 = h1(row * 7.11 + 3.0), r3 = h1(row * 3.73 + 9.0);
   if (band < 0.01 || r3 > uDensity) { gl_FragColor = vec4(0.0); return; }
   float pulse = smoothstep(0.3, 0.8, sin(uTime * (0.25 + r2 * 0.6) + r1 * 6.283) * 0.5 + 0.5);
-  float len = uLen * (0.35 + r2 * 0.9);
-  float drift = sin(uTime * 0.3 + r1 * 6.283) * 0.03;
+  float len = uLen * (0.35 + r2 * 0.9) * (1.0 + abs(uWind) * 0.5);
+  float drift = sin(uTime * 0.3 + r1 * 6.283) * 0.03 - uWind;
   vec3 acc = vec3(0.0);
   float wsum = 0.0;
   for (int i = 0; i < 24; i++) {
-    float f = float(i) / 23.0 * 2.0 - 1.0;
+    if (float(i) >= uSamples) break;
+    float f = float(i) / (uSamples - 1.0) * 2.0 - 1.0;
     float w = 1.0 - abs(f);
     vec2 q = vec2(vUv.x + f * len + drift, vUv.y);
     acc += (texture2D(uScene, q).rgb + texture2D(uBack, q).rgb * 0.7) * w;
     wsum += w;
   }
-  acc /= wsum;
+  acc /= max(wsum, 0.001);
   float lum = dot(acc, vec3(0.3, 0.59, 0.11));
   vec3 col = mix(acc, vec3(lum) * vec3(1.0, 0.96, 1.06) * 1.7, 0.7);      // mostly silvery
   col += vec3(0.75, 0.74, 0.85) * 0.035 * r1;                             // faint base line
-  gl_FragColor = vec4(col * band * pulse * uStrength * (0.45 + r1 * 0.9), 1.0);
+  gl_FragColor = vec4(col * band * pulse * profile * uStrength * (0.45 + r1 * 0.9), 1.0);
 }`;
 
   // Background + streaks behind, flowers on top

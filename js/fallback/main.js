@@ -21,9 +21,11 @@
   });
 
   // ---- Load the photo, then build particles ----
-  const image = new Image();
-  image.onload = () => { state.data = Lily.particles.build(image); };
-  image.src = window.FLOWER_SRC;
+  Lily.loadPhoto(image => {
+    state.data = Lily.particles.build(image);
+    state.shape = Lily.photoShape(image);
+    scene.resize();
+  });
 
   // ---- Wind from dragging ----
   let gust = 0, lastX = null;

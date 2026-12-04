@@ -13,6 +13,8 @@ Lily.scene = (function () {
     wind: 0,
     scale: 1,      // photo pixels -> screen pixels for a size-1 flower
     data: null,    // { particles, hairs } once the photo is loaded
+    shape: null,   // flower outline, for fitting it on screen (layout.js)
+    L: null,
     streaks: [],
     flowers: Lily.config.flowers.map(f => ({
       ...f,
@@ -23,11 +25,9 @@ Lily.scene = (function () {
 
   function resize() {
     const W = R.width, H = R.height;
-    // The flowers are arranged on a portrait "stage" in the middle, so a wide
-    // screen doesn't spread them apart. Streaks still use the full width.
-    state.stageW = Math.min(W, H * 0.8);
-    state.stageX = (W - state.stageW) / 2;
-    state.scale = Math.min(state.stageW * 0.98 / 547, H * 0.58 / 531);
+    // Flowers are fitted to the screen (layout.js). Streaks still use the full width.
+    state.L = Lily.layout(W, H, Lily.config, state.shape);
+    state.scale = state.L.scale;
 
     state.streaks = [];
     for (let i = 0; i < Lily.config.streakCount; i++) {
@@ -60,8 +60,8 @@ Lily.scene = (function () {
     const s = f.stemDots;
     if (!s) return;
     const W = R.width, H = R.height, k = state.scale;
-    const x0 = state.stageX + f.fx * state.stageW, y0 = f.fy * H;               // top (flower centre)
-    const x2 = state.stageX + f.stem.endX * state.stageW, y2 = f.stem.endY * H; // bottom (off screen)
+    const [x0, y0] = state.L.pos(f);                                          // top (flower centre)
+    const x2 = state.L.x(f.stem.endX), y2 = Math.max(f.stem.endY * H, y0 + 0.3 * H); // bottom (off screen)
     const x1 = (x0 + x2) / 2 + (x0 - x2) * 0.4, y1 = (y0 + y2) / 2; // curve control point
     const hx = f.hx * k, hy = f.hy * k, width = s.width * k * f.sc;
 
@@ -87,7 +87,7 @@ Lily.scene = (function () {
     const rot = f.rot + f.hx * 0.004;
     const cr = Math.cos(rot), sr = Math.sin(rot);
     const m00 = k * cr * f.flip, m01 = -k * sr, m10 = k * sr * f.flip, m11 = k * cr;
-    const X = state.stageX + f.fx * state.stageW + f.hx * state.scale, Y = f.fy * H + f.hy * state.scale;
+    const p = state.L.pos(f), X = p[0] + f.hx * state.scale, Y = p[1] + f.hy * state.scale;
 
     // Two waves travelling around the flower, so each petal moves on its own timing
     const w1c = Math.cos(t * 1.05 + f.ph), w1s = Math.sin(t * 1.05 + f.ph);
@@ -95,8 +95,9 @@ Lily.scene = (function () {
     const windBend = -wind * cfg.windStrength * f.flip;
     // dot size big enough to close the gaps between particles at this zoom
     const size = Math.max(1, Math.min(4, Math.ceil(k * cfg.particleStep + 0.4)));
+    const stride = f.depth < 1 ? 2 : 1;   // far flowers are dimmer and less important: draw every 2nd dot
 
-    for (let i = 0; i < P.n; i += f.stride) {
+    for (let i = 0; i < P.n; i += stride) {
       const rn = P.rn[i];
       const wave1 = P.s1[i] * w1c + P.c1[i] * w1s; // = sin(t + 2θ)
       const wave2 = P.s2[i] * w2c + P.c2[i] * w2s;
@@ -110,7 +111,7 @@ Lily.scene = (function () {
 
     // Hairs follow the same bend, plus their own wobble and a push from the wind
     const wobble = 0.7 * k, push = wind * 2.4 * k;
-    for (let i = 0; i < Hh.n; i += f.stride) {
+    for (let i = 0; i < Hh.n; i += stride) {
       const rn = Hh.rn[i];
       const wave1 = Hh.s1[i] * w1c + Hh.c1[i] * w1s;
       const bend = rn * rn * (cfg.flutter * wave1 + windBend);

@@ -11,7 +11,7 @@ Lily.flower = (function () {
     const w = image.width, h = image.height;
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
-    const cx = c.getContext('2d');
+    const cx = c.getContext('2d', { willReadFrequently: true });  // we only read it once; avoids a slow GPU readback
     cx.drawImage(image, 0, 0);
     const px = cx.getImageData(0, 0, w, h).data;
     const solidAt = (x, y) => x >= 0 && y >= 0 && x < w && y < h && px[(y * w + x) * 4 + 3] >= 128;
@@ -95,7 +95,8 @@ Lily.flower = (function () {
     const normTex = G.texture(w, h, gl.RGB, normal);
 
     // 4. Mesh: a grid of triangles over the photo, skipping empty cells
-    const N = cfg.meshDetail;
+    // Indices are 16-bit, so the grid can have at most 65535 corners: (N + 1)^2 <= 65535
+    const N = Math.max(4, Math.min(254, cfg.meshDetail | 0));
     const uv = new Float32Array((N + 1) * (N + 1) * 2);
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
       const k = (j * (N + 1) + i) * 2;
