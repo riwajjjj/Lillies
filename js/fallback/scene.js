@@ -93,9 +93,9 @@ Lily.scene = (function () {
     const w1c = Math.cos(t * 1.05 + f.ph), w1s = Math.sin(t * 1.05 + f.ph);
     const w2c = Math.cos(t * 2.3 + f.ph * 2), w2s = Math.sin(t * 2.3 + f.ph * 2);
     const windBend = -wind * cfg.windStrength * f.flip;
-    // dot size big enough to close the gaps between particles at this zoom
-    const size = Math.max(1, Math.min(4, Math.ceil(k * cfg.particleStep + 0.4)));
     const stride = f.depth < 1 ? 2 : 1;   // far flowers are dimmer and less important: draw every 2nd dot
+    // bigger dots when skipping, so the gaps don't show as dark speckles
+    const size = Math.max(1, Math.min(4, Math.ceil(k * cfg.particleStep + 0.4))) + (stride - 1);
 
     for (let i = 0; i < P.n; i += stride) {
       const rn = P.rn[i];

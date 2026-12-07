@@ -138,8 +138,9 @@ Lily.flower = (function () {
         const white = range(cfg.hairWhiteness[0], cfg.hairWhiteness[1]);
         const alpha = range(cfg.hairAlpha[0], cfg.hairAlpha[1]);
         const seed = rand() * 1000;
+        const bx = x - CX + range(-0.5, 0.5), by = y - CY + range(-0.5, 0.5);  // one jitter per hair
         for (const [end, side] of corners) {
-          hv.push(x - CX + range(-0.5, 0.5), y - CY + range(-0.5, 0.5), dx, dy, end, side,
+          hv.push(bx, by, dx, dy, end, side,
             px[p] / 255, px[p + 1] / 255, px[p + 2] / 255, white, alpha, seed);
         }
       }

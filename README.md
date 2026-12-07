@@ -72,5 +72,5 @@ then set `flowerCenter` and `maxRadius` in `config.js` to fit the new flower
 (everything else, including the on-screen size, adapts to the new photo).
 
 ## Credits
-- Inspired by an Instagram reel: _add the creator's handle and a link here_
-- Lily photo: _add where the photo came from (your own, or the source and its licence)_
+- Inspired by an Instagram reel by [@creatorhandle](https://www.instagram.com/reel/XXXX/)
+- Lily photo: my own photo
