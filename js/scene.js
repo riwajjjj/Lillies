@@ -89,7 +89,11 @@ Lily.scene = (function () {
       const g = cfg.grade;
       // a flower can override saturation (sat) and brightness (light), e.g. for a white tulip
       return { uSat: f.sat != null ? f.sat : g.saturation, uDarken: f.light != null ? f.light : g.darken, uContrast: g.contrast,
+<<<<<<< HEAD
         uPinkHue: g.pinkHue + (f.hue || 0), uYellowHue: g.yellowHue, uGrain: g.grain };
+=======
+               uPinkHue: g.pinkHue + (f.hue || 0), uYellowHue: g.yellowHue, uGrain: g.grain };
+>>>>>>> 9c8ce9d5247689b3fc4c5a506cce89e3a19e3263
     }
 
     // Where a layer at this depth is shifted by the camera

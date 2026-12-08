@@ -73,7 +73,11 @@ Lily.layout = function (W, H, cfg, shape) {
   };
 };
 
+<<<<<<< HEAD
 // Loads the flower photo named by config.photo (and config.photoData for double-click use). On a web server the normal image file is used.
+=======
+// Loads the flower photo (config.photo / config.photoData; the lily by default). On a web server the normal image file is used.
+>>>>>>> 9c8ce9d5247689b3fc4c5a506cce89e3a19e3263
 // Opened by double-click (file://), browsers won't let us read the pixels of an
 // image file, so the copy embedded as text in js/<flower>-data.js is loaded instead.
 Lily.loadPhoto = function (onLoad) {
@@ -83,10 +87,19 @@ Lily.loadPhoto = function (onLoad) {
     img.onerror = null;
     if (window.FLOWER_SRC) { img.src = window.FLOWER_SRC; return; }
     const s = document.createElement('script');
+<<<<<<< HEAD
     s.src = Lily.config.photoData;
+=======
+    s.src = Lily.config.photoData || 'js/flower-data.js';
+>>>>>>> 9c8ce9d5247689b3fc4c5a506cce89e3a19e3263
     s.onload = () => { img.src = window.FLOWER_SRC; };
     document.head.appendChild(s);
   }
   if (location.protocol === 'file:') useEmbedded();
+<<<<<<< HEAD
   else { img.onerror = useEmbedded; img.src = Lily.config.photo; }
 };
+=======
+  else { img.onerror = useEmbedded; img.src = Lily.config.photo || 'assets/flower.webp'; }
+};
+>>>>>>> 9c8ce9d5247689b3fc4c5a506cce89e3a19e3263
