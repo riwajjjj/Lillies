@@ -287,23 +287,40 @@ void main() {
   // ---- Pollen: soft glowing points drifting upward ----
   const pollenVS = `
 attribute vec4 aSeed;            // x, y, speed, size
-uniform float uTime, uDrift, uDpr;
+uniform float uTime, uDrift, uDpr, uFall;
 uniform vec2 uRes, uCam;
-varying float vA;
+varying float vA, vRot;
 void main() {
-  float y = fract(aSeed.y - uTime * aSeed.z * 0.015);
-  float x = fract(aSeed.x + uDrift * (0.5 + aSeed.z) + sin(uTime * 0.3 + aSeed.y * 20.0) * 0.01);
+  float dir = uFall > 0.5 ? 1.0 : -1.0;                     // falling petals or rising pollen
+  float y = fract(aSeed.y + dir * uTime * aSeed.z * 0.015);
+  float sway = uFall > 0.5 ? 0.035 : 0.01;
+  float x = fract(aSeed.x + uDrift * (0.5 + aSeed.z) + sin(uTime * 0.3 + aSeed.y * 20.0) * sway);
   vec2 s = vec2(x, y) * uRes + uCam * 1.3;
   gl_Position = vec4(s.x / uRes.x * 2.0 - 1.0, 1.0 - s.y / uRes.y * 2.0, 0.0, 1.0);
   gl_PointSize = aSeed.w * uDpr;
   vA = (0.25 + 0.6 * (0.5 + 0.5 * sin(uTime * (1.0 + aSeed.z * 3.0) + aSeed.x * 40.0))) * sin(y * 3.1416);
+  vRot = aSeed.x * 31.4 + uTime * (0.6 + aSeed.z) * dir;     // petals tumble as they fall
 }`;
   const pollenFS = FS_HEADER + `
-uniform float uFade;
-varying float vA;
+uniform float uFade, uPetal;
+uniform vec3 uPCol;
+varying float vA, vRot;
 void main() {
-  float d = length(gl_PointCoord - 0.5);
-  gl_FragColor = vec4(1.0, 0.86, 0.62, smoothstep(0.5, 0.0, d) * vA * uFade);
+  vec2 p = gl_PointCoord - 0.5;
+  float a;
+  if (uPetal > 0.5) {
+    // a small petal: an oval with a notch at one end, tumbling (squashed by cos for a 3D flip)
+    float c = cos(vRot), s = sin(vRot);
+    p = vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+    p.x /= max(0.55, abs(cos(vRot * 0.7)));
+    float d = length(vec2(p.x * 1.7, p.y));
+    float notch = smoothstep(0.06, 0.0, length(p - vec2(0.0, -0.42)));
+    a = min(1.0, smoothstep(0.48, 0.36, d) * (1.0 - notch) * 2.0);
+  } else {
+    a = smoothstep(0.5, 0.0, length(p));
+  }
+  float alpha = uPetal > 0.5 ? min(1.0, a * vA * 1.7) : a * vA;   // petals: more solid than pollen
+  gl_FragColor = vec4(uPCol, alpha * uFade);
 }`;
 
   return { pollenVS, pollenFS, flowerVS, flowerFS, hairVS, hairFS, ribbonVS, ribbonFS, quadVS, streakFS, compositeFS, brightFS, blurFS, finalFS };
