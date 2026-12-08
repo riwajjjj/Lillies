@@ -1,0 +1,24 @@
+/* Tulip section */
+#tulips {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  min-height: 480px;
+  background: radial-gradient(ellipse at 50% 100%, #1a0f24 0%, #07050c 70%);
+  overflow: hidden;
+  cursor: pointer;
+}
+#tulips .tulip-canvas { display: block; }
+#tulips .tulip-title {
+  position: absolute;
+  top: 6vh;
+  width: 100%;
+  text-align: center;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: clamp(1.6rem, 4vw, 2.8rem);
+  color: #ffd1e6;
+  text-shadow: 0 0 18px rgba(255, 111, 174, 0.7);
+  pointer-events: none;
+  z-index: 1;
+}
