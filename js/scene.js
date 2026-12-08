@@ -87,7 +87,8 @@ Lily.scene = (function () {
 
     function gradeUniforms(f) {
       const g = cfg.grade;
-      return { uSat: g.saturation, uDarken: g.darken, uContrast: g.contrast,
+      // a flower can override saturation (sat) and brightness (light), e.g. for a white tulip
+      return { uSat: f.sat != null ? f.sat : g.saturation, uDarken: f.light != null ? f.light : g.darken, uContrast: g.contrast,
                uPinkHue: g.pinkHue + (f.hue || 0), uYellowHue: g.yellowHue, uGrain: g.grain };
     }
 

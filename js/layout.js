@@ -72,7 +72,7 @@ Lily.layout = function (W, H, cfg, shape) {
   };
 };
 
-// Loads the lily photo. On a web server the normal image file is used.
+// Loads the flower photo (config.photo / config.photoData; the lily by default). On a web server the normal image file is used.
 // Opened by double-click (file://), browsers won't let us read the pixels of an
 // image file, so the copy embedded as text in js/flower-data.js is loaded instead.
 Lily.loadPhoto = function (onLoad) {
@@ -82,10 +82,10 @@ Lily.loadPhoto = function (onLoad) {
     img.onerror = null;
     if (window.FLOWER_SRC) { img.src = window.FLOWER_SRC; return; }
     const s = document.createElement('script');
-    s.src = 'js/flower-data.js';
+    s.src = Lily.config.photoData || 'js/flower-data.js';
     s.onload = () => { img.src = window.FLOWER_SRC; };
     document.head.appendChild(s);
   }
   if (location.protocol === 'file:') useEmbedded();
-  else { img.onerror = useEmbedded; img.src = 'assets/flower.webp'; }
+  else { img.onerror = useEmbedded; img.src = Lily.config.photo || 'assets/flower.webp'; }
 };
