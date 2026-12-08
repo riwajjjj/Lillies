@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Photo Lilies</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/tulips.css">
+</head>
+<body>
+  <canvas id="canvas" role="img" aria-label="Three pink lilies swaying in the wind on a dark background"></canvas>
+  <div class="hint" id="hint">Drag to blow wind · double-tap to bloom again</div>
+  <a class="switch next" href="tulips.html">Tulips →</a>
+
+  <!-- Order matters: each file uses things defined in the ones above it.
+       (The photo is loaded by layout.js: assets/flower.webp on a web server,
+       js/flower-data.js when the page is opened by double-click.) -->
+  <script src="js/config.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/gl.js"></script>
+  <script src="js/shaders.js"></script>
+  <script src="js/flower.js"></script>
+  <script src="js/scene.js"></script>
+  <!-- Simpler dot version, only used if the browser has no WebGL -->
+  <script src="js/fallback/config.js"></script>
+  <script src="js/fallback/renderer.js"></script>
+  <script src="js/fallback/particles.js"></script>
+  <script src="js/fallback/scene.js"></script>
+  <script src="js/fallback/main.js"></script>
+
+  <script src="js/main.js"></script>
+</body>
+</html>
