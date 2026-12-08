@@ -1,0 +1,21 @@
+/* Buttons that switch between the lily page and the tulip page */
+.switch {
+  position: fixed;
+  top: 16px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid rgba(255, 209, 230, 0.35);
+  border-radius: 999px;
+  background: rgba(20, 10, 24, 0.55);
+  color: #ffd1e6;
+  font: 500 15px/1 system-ui, -apple-system, sans-serif;
+  text-decoration: none;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.switch:focus-visible { outline: 2px solid #ff6fae; outline-offset: 2px; }
+.switch.next { right: 16px; }
+.switch.back { left: 16px; }
