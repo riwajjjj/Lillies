@@ -11,7 +11,7 @@ There are four pages, with ← → buttons and dots at the top to move between t
 | Lilies        | `index.html`  | three pink stargazer lilies (the home page)                   |
 | Tulips        | `tulips.html` | a bouquet of tulips in six colours                            |
 | Cherry blossom| `cherry.html` | a dreamy cherry tree with a soft pink canopy and falling petals |
-| Lily of the valley | `valley.html` | arching stems of little white bells that swing, with broad leaves |
+| Lily of the valley | `valley.html` | arching stems of little blushing bells that swing, broad leaves and drifting petals |
 
 ## Run it
 Double-click `index.html`. No server or install needed. Uses WebGL for the full effect. If WebGL is off
@@ -49,6 +49,7 @@ js/flower.js          prepares the photo: edge map, bendable mesh, edge hairs
 js/scene.js           draws each frame: branches, stems, leaves, flowers, pollen/petals, streaks, glow
 js/main.js            startup, resize, wind, automatic quality, lost-WebGL recovery, animation loop
 js/fallback/          simpler dot version, used automatically if WebGL isn't available
+                      (it draws the branches, leaves and bell stalks too)
                       (its config.js only adds a few settings on top of js/config.js)
 
 assets/lily.webp      the lily cutout (my own photo)
@@ -65,7 +66,7 @@ for that flower (photo, centre, colours, flowers, and things like branches or fa
 - Petals sway; light and sheen slide across them using a 3D shape worked out from the photo
 - Far flowers are blurred (depth of field); the camera drifts and tilts toward your mouse/finger
 - Petals bend away from your finger / mouse; drag to blow wind
-- Pollen floats up on the lily and tulip pages; pink petals tumble down on the cherry page
+- Pollen floats up on the lily and tulip pages; pink petals tumble down on the cherry and lily-of-the-valley pages
 - The flowers' own colours smear into streaks behind them, which drift upward and lean with the wind
 - The flowers are fitted to the screen (phones zoom in on the cherry tree so the canopy fills it)
 - If the device is struggling, quality steps down by itself (see `qualityLevels`)
