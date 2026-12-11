@@ -1,16 +1,17 @@
-# Photo Flowers: lilies, tulips and cherry blossoms
+# Photo Flowers: lilies, tulips, cherry blossoms and lily of the valley
 
 Flower photos brought to life with WebGL: petals sway in the wind, edges are fuzzy and glowing,
 and the flowers' own colours smear sideways into streaks behind them.
 Drag across the screen to blow wind; double-click / double-tap to make them bloom again.
 
-There are three pages, with ← → buttons and dots at the top to move between them:
+There are four pages, with ← → buttons and dots at the top to move between them:
 
 | Page          | File          | What's on it                                                  |
 |---------------|---------------|---------------------------------------------------------------|
 | Lilies        | `index.html`  | three pink stargazer lilies (the home page)                   |
 | Tulips        | `tulips.html` | a bouquet of tulips in six colours                            |
 | Cherry blossom| `cherry.html` | a dreamy cherry tree with a soft pink canopy and falling petals |
+| Lily of the valley | `valley.html` | arching stems of little white bells that swing, with broad leaves |
 
 ## Run it
 Double-click `index.html`. No server or install needed. Uses WebGL for the full effect. If WebGL is off
@@ -25,6 +26,7 @@ Opened by double-click, browsers block reading an image file's pixels, so it loa
 index.html            lily page (home page)
 tulips.html           tulip page
 cherry.html           cherry blossom page
+valley.html           lily of the valley page
 css/style.css         black background, hint text
 css/nav.css           the ← → buttons and dots at the top
 
@@ -32,9 +34,11 @@ js/config.js          shared settings for every page: colour, movement, hairs, s
 js/lily-config.js     lily page: its photo and where the three lilies sit
 js/tulip-config.js    tulip page: its photo, colours and the bouquet
 js/cherry-config.js   cherry page: its photo, the branches, the blossoms and falling petals
+js/valley-config.js   lily of the valley page: the arching stems, leaves, and the bells hung along them
 js/lily-data.js       \
 js/tulip-data.js       } each photo embedded as text, for double-click use (auto-generated, don't edit)
 js/cherry-data.js     /
+js/valley-data.js    /
 js/nav.js             the list of pages, and the buttons/dots that move between them
 
 js/utils.js           seeded random numbers
@@ -50,6 +54,7 @@ js/fallback/          simpler dot version, used automatically if WebGL isn't ava
 assets/lily.webp      the lily cutout (my own photo)
 assets/tulip.webp     the tulip cutout
 assets/cherry.webp    the cherry blossom cutout
+assets/valley.webp    one lily-of-the-valley bell, cut out
 ```
 
 Each page loads `config.js`, then its own `<flower>-config.js`, which changes only what's different
@@ -86,7 +91,11 @@ In `js/config.js` (all pages) or a page's own config file (just that page):
 - `backBlur`, `camera` - depth of field and camera movement
 - `touch`, `pollen`, `chromatic` - finger push, floating pollen (or falling petals), lens fringe
 - `flowers` - move, resize, rotate, mirror or recolour (`hue`, `sat`, `light`) the flowers, add leaves
-- `branches`, `stemColors` - branches for flowers that grow on trees, and stem/leaf colours
+- `branches`, `stemColors` - branches for flowers that grow on trees, and stem/leaf colours.
+  A branch can also be a broad leaf (`leaf: true`), sit further back and blurred (`depth`),
+  sway more (`sway`) or start later (`delay`)
+- `stalk`, `hang`, `swing` on a flower - hang it from a point on a branch by its own little stalk,
+  swinging like a pendulum (used for the lily-of-the-valley bells)
 - `stage` - overall flower size, margin, and `zoom`
 - `qualityLevels`, `autoQuality` - sharpness levels for slower devices
 
@@ -105,3 +114,4 @@ In `js/config.js` (all pages) or a page's own config file (just that page):
 - Lily photo: my own photo
 - Tulip photo: cut from a tulip bouquet photo
 - Cherry blossom photo: from [Unsplash](https://unsplash.com) (free to use)
+- Lily of the valley photo: one bell cut from a lily-of-the-valley photo

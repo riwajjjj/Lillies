@@ -4,7 +4,8 @@
   const PAGES = [
     { href: 'index.html',  name: 'Lilies' },
     { href: 'tulips.html', name: 'Tulips' },
-    { href: 'cherry.html', name: 'Cherry blossom' }
+    { href: 'cherry.html', name: 'Cherry blossom' },
+    { href: 'valley.html', name: 'Lily of the valley' }
   ];
 
   const file = location.pathname.split('/').pop() || 'index.html';

@@ -89,7 +89,7 @@ Lily.scene = (function () {
       const g = cfg.grade;
       // a flower can override saturation (sat) and brightness (light), e.g. for a white tulip
       return { uSat: f.sat != null ? f.sat : g.saturation, uDarken: f.light != null ? f.light : g.darken, uContrast: g.contrast,
-               uPinkHue: g.pinkHue + (f.hue || 0), uYellowHue: g.yellowHue, uGrain: g.grain };
+        uPinkHue: g.pinkHue + (f.hue || 0), uYellowHue: g.yellowHue, uGrain: g.grain };
     }
 
     // Where a layer at this depth is shifted by the camera
@@ -98,7 +98,7 @@ Lily.scene = (function () {
     // Position, rotation, mirror, wave timing, opening and lighting of one flower this frame
     function flowerUniforms(f) {
       const t = state.time, k = state.scale * f.sc * (1 + 0.012 * Math.sin(t * 0.8 + f.ph));
-      const rot = f.rot + f.hx * 0.004, cr = Math.cos(rot), sr = Math.sin(rot);
+      const rot = f.rot + (f.hang ? -(f.hx - (f.ax || 0)) * 0.006 : f.hx * 0.004), cr = Math.cos(rot), sr = Math.sin(rot);
       const F = state.flower, c = camOffset(f.depth), p = state.L.pos(f);
       const lx = -0.45 + 0.25 * Math.sin(t * 0.17) - state.wind * 0.25, ly = -0.55 + 0.15 * Math.cos(t * 0.13);
       const lm = Math.hypot(lx, ly, 0.85);
@@ -129,7 +129,7 @@ Lily.scene = (function () {
         const dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1;
         const nx = -dy / m, ny = dx / m, wd = widths[i], t = i / (n - 1);
         data.set([points[i][0] + nx * wd, points[i][1] + ny * wd, 1, t,
-                  points[i][0] - nx * wd, points[i][1] - ny * wd, -1, t], i * 8);
+          points[i][0] - nx * wd, points[i][1] - ny * wd, -1, t], i * 8);
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, ribbonBuf);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
@@ -148,7 +148,7 @@ Lily.scene = (function () {
       const x2 = state.L.x(f.stem.endX), y2 = Math.max(f.stem.endY * H, y0 + 0.3 * H);   // always ends off screen
       const x1 = (x0 + x2) / 2 + (x0 - x2) * 0.4, y1 = (y0 + y2) / 2;
       return [m * m * x0 + 2 * m * u * x1 + u * u * x2 + f.hx * state.scale * follow + c[0],
-              m * m * y0 + 2 * m * u * y1 + u * u * y2 + f.hy * state.scale * follow + c[1]];
+        m * m * y0 + 2 * m * u * y1 + u * u * y2 + f.hy * state.scale * follow + c[1]];
     }
 
     function drawStemAndLeaf(f) {
@@ -181,24 +181,77 @@ Lily.scene = (function () {
     }
 
     // Optional branches (cfg.branches): smooth tapering ribbons through points given in the same
-    // fx/fy fractions as the flowers, drawn behind the near flowers. Used for the cherry blossom branch.
-    function drawBranches() {
+    // fx/fy fractions as the flowers. Used for the cherry tree and the lily-of-the-valley stems.
+    // Extra settings a branch can have (all optional):
+    //   leaf: true   - drawn as a broad leaf (wide in the middle, pointed tip) in leaf colours
+    //   depth: < 1   - further back: drawn with the blurred far flowers
+    //   sway: 1      - how much it moves in the wind (the tip moves most)
+    //   delay: 0     - seconds before it starts to grow
+    // The branch curve at u (0 = start, 1 = tip), in screen pixels, swaying and growing like the drawn branch.
+    // Returns null if the branch hasn't grown that far yet.
+    // How far the wind and the slow sway move a branch at u (screen pixels)
+    function branchSway(b, u) {
+      const sw = b.sway == null ? 1 : b.sway;
+      return [(Math.sin(state.time * 0.7 + b.points.length + (b.ph || 0)) * 2 - state.wind * 6) * u * sw,
+        Math.abs(state.wind) * 2 * u * sw];
+    }
+
+    function branchPoint(b, u) {
+      const P0 = b.points, d = b.depth == null ? 1 : b.depth, c = camOffset(d);
+      const grow = ease((state.time - state.introStart - (b.delay || 0)) / (b.growTime || 1.6));
+      if (u > grow + 1e-6) return null;
+      const t = u * (P0.length - 1), j = Math.min(Math.floor(t), P0.length - 2), v = t - j;
+      const q0 = P0[Math.max(0, j - 1)], q1 = P0[j], q2 = P0[j + 1], q3 = P0[Math.min(P0.length - 1, j + 2)];
+      const cr = (a, b1, c1, e) => 0.5 * (2 * b1 + (-a + c1) * v + (2 * a - 5 * b1 + 4 * c1 - e) * v * v + (-a + 3 * b1 - 3 * c1 + e) * v * v * v);
+      const p = state.L.pos({ fx: cr(q0[0], q1[0], q2[0], q3[0]), fy: cr(q0[1], q1[1], q2[1], q3[1]) });
+      const sw = branchSway(b, u);
+      return [p[0] + c[0] + sw[0], p[1] + c[1] + sw[1]];
+    }
+
+    function drawBranches(far) {
       if (!cfg.branches) return;
-      const k = state.scale, c = camOffset(1), sc = cfg.stemColors || {};
-      const grow = Math.min(1, Math.max(0, (state.time - state.introStart) / 1.6));
+      const k = state.scale, sc = cfg.stemColors || {};
+      const stemCol = sc.stem || [[0.05, 0.14, 0.05], [0.2, 0.42, 0.14]];
+      const leafCol = sc.leaf || [[0.04, 0.12, 0.04], [0.2, 0.38, 0.13]];
       for (const b of cfg.branches) {
-        const P0 = b.points.map(([fx, fy]) => state.L.pos({ fx, fy }));
-        const pts = [], wds = [], n = 48;
+        if (((b.depth == null ? 1 : b.depth) < 1) !== far) continue;
+        const grow = ease((state.time - state.introStart - (b.delay || 0)) / (b.growTime || 1.6));
+        if (grow <= 0) continue;
+        const pts = [], wds = [], n = b.leaf ? 40 : 48;
         for (let i = 0; i <= n; i++) {
-          const t = (i / n) * (P0.length - 1) * ease(grow), j = Math.min(Math.floor(t), P0.length - 2), u = t - j;
-          const p0 = P0[Math.max(0, j - 1)], p1 = P0[j], p2 = P0[j + 1], p3 = P0[Math.min(P0.length - 1, j + 2)];
-          const cr = (a, b1, c1, d) => 0.5 * (2 * b1 + (-a + c1) * u + (2 * a - 5 * b1 + 4 * c1 - d) * u * u + (-a + 3 * b1 - 3 * c1 + d) * u * u * u);
-          const sway = Math.sin(state.time * 0.7 + b.points.length) * 2 * (i / n) - state.wind * 6 * (i / n);
-          pts.push([cr(p0[0], p1[0], p2[0], p3[0]) + c[0] + sway, cr(p0[1], p1[1], p2[1], p3[1]) + c[1]]);
-          wds.push((b.width[0] + (b.width[1] - b.width[0]) * (i / n)) * k);
+          const u = (i / n) * grow;
+          pts.push(branchPoint(b, u));
+          // leaves: widest a little below the middle, pointed tip; branches: taper from thick to thin
+          const w = b.leaf ? b.width[0] * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.75)), 0.8) + b.width[1]
+              : b.width[0] + (b.width[1] - b.width[0]) * u;
+          wds.push(w * k);
         }
-        drawRibbon(pts, wds, ...(sc.stem || [[0.05, 0.14, 0.05], [0.2, 0.42, 0.14]]), 0);
+        drawRibbon(pts, wds, ...(b.leaf ? leafCol : stemCol), b.leaf ? 1 : 0);
       }
+    }
+
+    // A flower's own short stalk (f.stalk = { on: branch index, at: 0..1 along it, width }):
+    // a thin curve from that point on the branch to the top of the swaying flower.
+    // Used for the hanging lily-of-the-valley bells.
+    function drawStalk(f) {
+      const s = f.stalk;
+      if (!s || !cfg.branches) return;
+      const a = branchPoint(cfg.branches[s.on], s.at);
+      if (!a) return;
+      const c = camOffset(f.depth), p = state.L.pos(f);
+      const e = [p[0] + f.hx * state.scale + c[0], p[1] + f.hy * state.scale + c[1]];
+      const g = ease((state.time - state.introStart - f.delay + 0.3) / 0.6);   // grows out just before the bell opens
+      if (g <= 0) return;
+      // arches out sideways first, then curves down into the bell
+      const m = [a[0] + (e[0] - a[0]) * 0.85, Math.min(a[1], e[1]) - Math.abs(e[0] - a[0]) * (s.arch == null ? 0.35 : s.arch)];
+      const pts = [], wds = [], n = 16, w = (s.width || 10) * state.scale;
+      for (let i = 0; i <= n; i++) {
+        const u = (i / n) * g, v = 1 - u;
+        pts.push([v * v * a[0] + 2 * v * u * m[0] + u * u * e[0], v * v * a[1] + 2 * v * u * m[1] + u * u * e[1]]);
+        wds.push(w * (1 - 0.35 * u));
+      }
+      const sc = cfg.stemColors || {};
+      drawRibbon(pts, wds, ...(sc.stem || [[0.05, 0.14, 0.05], [0.2, 0.42, 0.14]]), 0);
     }
 
     function drawFlower(f) {
@@ -237,8 +290,8 @@ Lily.scene = (function () {
       // pollen.fall: drift down instead of up; pollen.petal: petal shapes; pollen.color: rgb 0..1
       const pc = cfg.pollen;
       G.use(P.pollen, { uTime: state.time, uDrift: state.drift, uDpr: state.dpr, uRes: [state.W, state.H],
-                        uCam: state.cam, uFade: fade, uFall: pc.fall ? 1 : 0, uPetal: pc.petal ? 1 : 0,
-                        uPCol: pc.color || [1.0, 0.86, 0.62] });
+        uCam: state.cam, uFade: fade, uFall: pc.fall ? 1 : 0, uPetal: pc.petal ? 1 : 0,
+        uPCol: pc.color || [1.0, 0.86, 0.62] });
       G.attrib(P.pollen, 'aSeed', pollenBuf, 4, 4, 0);
       gl.drawArrays(gl.POINTS, 0, cfg.pollen.count);
       G.done();
@@ -258,15 +311,22 @@ Lily.scene = (function () {
     function update(dt) {
       const t = state.time, intro = t - state.introStart, d = state.dpr;
       for (const f of state.flowers) {
-        f.hx = Math.sin(t * 0.6 + f.ph) * 5 + Math.sin(t * 1.7 + f.ph * 2) * 1.6 + state.wind * 24 * f.flex;
-        f.hy = Math.sin(t * 0.5 + f.ph) * 2.5 + Math.abs(state.wind) * 4;
+        const sw = f.swing || 1;   // bigger for small hanging flowers, so they visibly swing
+        f.hx = (Math.sin(t * 0.6 + f.ph) * 5 + Math.sin(t * 1.7 + f.ph * 2) * 1.6) * sw + state.wind * 24 * f.flex;
+        f.hy = Math.sin(t * 0.5 + f.ph) * 2.5 * (f.hang ? 0.3 : 1) + Math.abs(state.wind) * 4;
+        // a flower on its own stalk is carried along by the branch it hangs from
+        if (f.stalk && cfg.branches && state.scale > 0) {
+          const m = branchSway(cfg.branches[f.stalk.on], f.stalk.at);
+          f.ax = m[0] / state.scale;
+          f.hx += f.ax; f.hy += m[1] / state.scale;
+        }
         f.grow = ease((intro - f.delay) / cfg.intro.stemTime);
         f.open = ease((intro - f.delay - cfg.intro.stemTime * 0.75) / cfg.intro.openTime);
       }
       // Camera: slow drift plus tilt toward the pointer
       const cc = cfg.camera;
       state.cam = [(Math.sin(t * 0.13) * cc.drift + state.tilt[0] * cc.tilt) * d,
-                   (Math.sin(t * 0.11 + 1) * cc.drift * 0.6 + state.tilt[1] * cc.tilt * 0.6) * d];
+        (Math.sin(t * 0.11 + 1) * cc.drift * 0.6 + state.tilt[1] * cc.tilt * 0.6) * d];
       state.drift += state.wind * dt * 0.05;
       state.streakScroll = (state.streakScroll + dt * cfg.streaks.rise) % 8192;  // wrapped to keep floats precise
     }
@@ -284,7 +344,9 @@ Lily.scene = (function () {
       gl.clear(gl.COLOR_BUFFER_BIT);
       if (state.flower) {
         gl.enable(gl.BLEND);
+        drawBranches(true);
         for (const f of far) drawStemAndLeaf(f);
+        for (const f of far) drawStalk(f);
         for (const f of far) drawFlower(f);
         gl.disable(gl.BLEND);
       }
@@ -296,8 +358,9 @@ Lily.scene = (function () {
       gl.clear(gl.COLOR_BUFFER_BIT);
       if (state.flower) {
         gl.enable(gl.BLEND);
-        drawBranches();
+        drawBranches(false);
         for (const f of near) drawStemAndLeaf(f);
+        for (const f of near) drawStalk(f);
         for (const f of near) drawFlower(f);
         drawPollen();
         gl.disable(gl.BLEND);
@@ -306,8 +369,8 @@ Lily.scene = (function () {
       // 3. Streaks
       G.bindTarget(T.streak);
       G.use(P.streak, { uRes: [T.streak.w, T.streak.h], uTime: t * sc.pulseSpeed, uLen: sc.length, uStrength: sc.strength,
-                        uDensity: sc.density, uBandTop: sc.bandTop, uBandBot: sc.bandBottom,
-                        uScroll: state.streakScroll, uWind: state.wind * sc.windLean, uSamples: state.streakSamples });
+        uDensity: sc.density, uBandTop: sc.bandTop, uBandBot: sc.bandBottom,
+        uScroll: state.streakScroll, uWind: state.wind * sc.windLean, uSamples: state.streakSamples });
       G.tex(0, P.streak, 'uScene', T.scene.tex);
       G.tex(1, P.streak, 'uBack', T.backA.tex);
       G.drawQuad(P.streak);
